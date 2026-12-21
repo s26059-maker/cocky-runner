@@ -35,6 +35,8 @@ public class ExternalExecutionService {
     static final int RUN_STDOUT_MAX_BYTES = 64 * 1024;
     /** Docker rejects --memory below 6 MiB. */
     static final long MIN_DOCKER_MEMORY_KB = 6 * 1024;
+    /** Extra slack on top of timeLimitMs + startupBudgetMs before the container is force-killed. */
+    static final long KILL_GRACE_MS = 1000;
 
     private final ExecutionService executionService;
     private final LanguageSpecRegistry languageSpecRegistry;
@@ -178,7 +180,7 @@ public class ExternalExecutionService {
     }
 
     /**
-     * The host timeout (limit x multiplier + startup budget) only exists to kill runaway
+     * The host timeout (limit + startup budget + grace) only exists to kill runaway
      * programs; the actual limit check is on the measured user wall time.
      */
     static boolean exceedsTimeLimit(ExecutionResponse response, long timeLimitMs) {
@@ -218,7 +220,8 @@ public class ExternalExecutionService {
 
     private long resolveTimeoutMs(Language language, int timeLimitMs) {
         LanguageSpec spec = languageSpecRegistry.get(language);
-        long timeoutMs = spec.resolvedTimeoutMs(timeLimitMs);
+        // Verdicts use userWallMs > timeLimitMs, so no language multiplier here: this is only the kill deadline.
+        long timeoutMs = (long) timeLimitMs + spec.startupBudgetMs() + KILL_GRACE_MS;
         if (timeoutMs > DockerRunner.MAX_TIMEOUT_MS) {
             throw new InvalidExecutionRequestException("timeLimitMs too large: " + timeLimitMs);
         }
