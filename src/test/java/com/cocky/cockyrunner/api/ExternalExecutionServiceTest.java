@@ -80,6 +80,25 @@ class ExternalExecutionServiceTest {
         return new JudgeRequest("python", "print(1)", 1000, 262144L, cases);
     }
 
+    // ---- kill timeout ----
+
+    @Test
+    void killTimeout_isTimeLimitPlusStartupBudgetPlusGrace_withoutLanguageMultiplier() {
+        stubCases(outcome(ok("1\n", 10L)));
+
+        service.judge(new JudgeRequest("python", "x", 2000, 262144L,
+                List.of(new JudgeRequest.TestCaseInput("in", "1"))));
+
+        // test config: PYTHON startupBudgetMs = 100 -> 2000 + 100 + 1000 (not 2000*3 + 100)
+        verify(executionService).executeLimited(any(), anyString(), eq(3100L), anyLong(), anyInt());
+    }
+
+    @Test
+    void killTimeout_overMax_isRejected() {
+        assertThatThrownBy(() -> service.run(new RunRequest("c", "x", "", 30_000, 262144L)))
+                .isInstanceOf(InvalidExecutionRequestException.class);
+    }
+
     // ---- verdict aggregation ----
 
     @Test
