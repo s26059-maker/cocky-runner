@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
  * Judge/run logic behind {@code /internal/v1/**}. Reuses {@link ExecutionService}
  * (workspace, compile, wrapper-script timing) as-is; only the aggregation rules
  * and the external contract live here. Unlike the frontend's JudgeService it
- * never stops at the first failing case.
+ * doesn't stop at the first failing case, except on TLE where the rest are skipped.
  */
 @Service
 public class ExternalExecutionService {
@@ -115,6 +115,10 @@ public class ExternalExecutionService {
                     passed++;
                 } else if (firstFailure == null) {
                     firstFailure = verdict;
+                }
+                if (verdict == ApiVerdict.TLE) {
+                    // Skip the remaining cases; totalCount stays the full size (Cocky-Server reads passed/total as-is).
+                    break;
                 }
             }
             return new JudgeApiResponse(firstFailure == null ? ApiVerdict.AC : firstFailure,

@@ -143,6 +143,20 @@ class ExternalExecutionServiceTest {
     }
 
     @Test
+    void firstCaseTle_skipsRemainingCases_butKeepsTotalCount() {
+        ExecutionResponse tle = ExecutionResponse.withoutTiming(ExecutionStatus.TIMEOUT, "", "", -1, 2000);
+        stubCases(outcome(tle), outcome(ok("2\n", 10L)), outcome(ok("3\n", 10L)));
+
+        JudgeApiResponse response = service.judge(judgeRequest("1", "2", "3"));
+
+        assertThat(response.verdict()).isEqualTo(ApiVerdict.TLE);
+        assertThat(response.passedCount()).isZero();
+        assertThat(response.totalCount()).isEqualTo(3);
+        assertThat(response.maxTimeMs()).isEqualTo(1000);
+        verify(executionService, times(1)).executeLimited(any(), anyString(), anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
     void oomKilledRuntimeError_isMle_otherwiseRe() {
         ExecutionResponse killed = new ExecutionResponse(ExecutionStatus.RUNTIME_ERROR, "", "", 137, 500, 50L, 50L);
         stubCases(new RunOutcome(killed, true));
